@@ -1,4 +1,4 @@
-import { sql, send, requireUser } from "./_shared";
+import { sql, send, requireUser } from "./_shared.js";
 export default async function handler(req: any, res: any) {
   const userId = await requireUser(req,res); if (!userId) return;
   try {
