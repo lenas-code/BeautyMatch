@@ -8,7 +8,12 @@ async function seedFromOpenMakeupSource(){
   const valid=list.filter((p:any)=>p&&String(p.name||"").trim()&&String(p.image_link||"").trim());
   if(!valid.length)return 0;
   const values:any[]=[];
-  const placeholders=rows.map((_,i)=>{const start=i*8+1;return `($${start},$${start+1},$${start+2},$${start+3},$${start+4},$${start+5},$${start+6},$${start+7})`;});
+  const placeholders=valid.map((p:any,i:number)=>{
+   const image=String(p.image_link).replace(/^http:\/\//,"https://");
+   values.push(String(p.name).trim(),String(p.brand||"").trim()||null,String(p.product_type||p.category||"").trim()||null,image,String(p.product_link||"").trim()||null,Number.isFinite(Number(p.price))&&Number(p.price)>=0?Number(p.price):null,String(p.currency||"USD").trim()||"USD","Open Makeup API");
+   const start=i*8+1;
+   return `($${start},$${start+1},$${start+2},$${start+3},$${start+4},$${start+5},$${start+6},$${start+7})`;
+  });
   await sql.query(`INSERT INTO public.products(name,brand,category,image_url,product_url,current_price,currency,source) VALUES ${placeholders.join(",")} ON CONFLICT DO NOTHING`,values);
   return valid.length;
  }catch{return 0;}
