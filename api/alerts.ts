@@ -3,7 +3,7 @@ export default async function handler(req:any,res:any){
  const userId=await requireUser(req,res);if(!userId)return;
  try{
   if(req.method==="GET"){
-   const rows=await sql.query(`SELECT a.id,a.alert_type,a.target_price,a.is_active,a.created_at,p.name,p.brand,p.image_url,p.current_price,p.currency,p.price_verified_at,a.last_triggered_at FROM public.user_price_alerts a JOIN public.products p ON p.id=a.product_id WHERE a.user_id=$1 ORDER BY a.created_at DESC`,[userId]);
+   const rows=await sql.query(`SELECT a.id,a.alert_type,a.target_price,a.is_active,a.created_at,p.name,p.brand,p.image_url,p.current_price,p.currency,p.price_verified_at,a.last_triggered_at FROM public.user_price_alerts a JOIN public.products p ON p.id=a.product_id WHERE a.user_id=$1 AND a.is_active=true ORDER BY a.created_at DESC`,[userId]);
    return send(res,200,{alerts:rows});
   }
   if(req.method==="POST"){
