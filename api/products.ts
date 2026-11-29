@@ -17,23 +17,27 @@ async function importOpenCatalog(){
   const newItems=list.filter((p:any)=>!known.has((String(p.name).trim()+"|"+String(p.brand||"").trim()).toLowerCase()));
   let added=0;
   for(let offset=0;offset<newItems.length;offset+=100){
-   const batch=newItems.slice(offset,offset+100),values:any[]=[];
+   const batch=newItems.slice(offset,offset+100); const values:any[]=[];
    const tuples=batch.map((p:any,i:number)=>{values.push(String(p.name).trim(),String(p.brand||"").trim()||null,String(p.product_type||p.category||"").trim()||null,String(p.image_link).replace(/^http:\/\//,"https://"),String(p.product_link||"").trim()||null,Number.isFinite(Number(p.price))&&Number(p.price)>0?Number(p.price):null,String(p.currency||"USD").trim()||"USD","Open Makeup API");const n=i*8+1;return `($${n},$${n+1},$${n+2},$${n+3},$${n+4},$${n+5},$${n+6},$${n+7})`;});
    const inserted=await sql.query(`INSERT INTO products(name,brand,category,image_url,product_url,current_price,currency,source) VALUES ${tuples.join(",")} RETURNING id`,values);added+=inserted.length;
   }
   const variantRows:any[]=[];
-  for(const p of list){for(const c of Array.isArray(p.product_colors)?p.product_colors:[]){
-   const colorName=String(c?.colour_name||c?.color_name||c?.name||"").trim(),hex=String(c?.hex_value||c?.hex||"").trim();
-   if(colorName||hex)variantRows.push([String(p.name).trim(),String(p.brand||"").trim(),colorName||hex,hex]);
-  }}
+  for(const p of list){
+   const colors=Array.isArray(p.product_colors)?p.product_colors:[];
+   for(const color of colors){
+    const colorName=String(color?.colour_name||color?.color_name||color?.name||"").trim();
+    const hex=String(color?.hex_value||color?.hex||"").trim();
+    if(colorName||hex)variantRows.push([String(p.name).trim(),String(p.brand||"").trim(),colorName||hex,hex]);
+   }
+  }
   let variants=0;
   for(let offset=0;offset<variantRows.length;offset+=150){
-   const batch=variantRows.slice(offset,offset+150),vals:any[]=[];
+   const batch=variantRows.slice(offset,offset+150); const vals:any[]=[];
    const tuples=batch.map((row:any[],i:number)=>{vals.push(...row);const n=i*4+1;return `($${n},$${n+1},$${n+2},$${n+3})`;});
    const rows=await sql.query(`WITH incoming(name,brand,variant,hex) AS (VALUES ${tuples.join(",")}), matched AS (SELECT p.id,i.variant,i.hex FROM incoming i JOIN products p ON lower(p.name)=lower(i.name) AND lower(coalesce(p.brand,''))=lower(coalesce(i.brand,'')) WHERE p.active=true) INSERT INTO product_variants(product_id,variant_name,hex_color) SELECT DISTINCT ON(id,variant) id,variant,hex FROM matched WHERE variant<>'' ON CONFLICT(product_id,variant_name) DO NOTHING RETURNING id`,vals);variants+=rows.length;
   }
   return {added,variants};
- }catch{return {added:0,variants:0};}
+ }catch(error){console.error('catalog import failed',error);return {added:0,variants:0};}
 }
 
 export default async function handler(req:any,res:any){
