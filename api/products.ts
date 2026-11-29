@@ -8,14 +8,6 @@ async function seedFromOpenMakeupSource(){
   const valid=list.filter((p:any)=>p&&String(p.name||"").trim()&&String(p.image_link||"").trim());
   if(!valid.length)return 0;
   const values:any[]=[];
-  const rows=valid.map((p:any)=>{
-   const image=String(p.image_link).replace(/^http:\/\//,"https://");
-   const productUrl=String(p.product_link||"").trim()||null;
-   const price=Number(p.price);
-   values.push(String(p.name).trim(),String(p.brand||"").trim()||null,String(p.product_type||p.category||"").trim()||null,image,productUrl,Number.isFinite(price)&&price>=0?price:null,String(p.currency||"USD").trim()||"USD","Open Makeup API");
-   const n=values.length;
-   return `($$${n-7}$$,$$${n-6}$$,$$${n-5}$$,$$${n-4}$$,$$${n-3}$$,$$${n-2}$$,$$${n-1}$$,$$${n}$$)`;
-  });
   const placeholders=rows.map((_,i)=>{const start=i*8+1;return `($${start},$${start+1},$${start+2},$${start+3},$${start+4},$${start+5},$${start+6},$${start+7})`;});
   await sql.query(`INSERT INTO public.products(name,brand,category,image_url,product_url,current_price,currency,source) VALUES ${placeholders.join(",")} ON CONFLICT DO NOTHING`,values);
   return valid.length;
