@@ -34,7 +34,7 @@ export default async function handler(req: any, res: any) {
   if(category){params.push(category);clauses.push(`category = $${params.length}`);}
   if(brand){params.push(brand);clauses.push(`brand = $${params.length}`);}
   params.push(limit,offset);
-  const result=await sql.query(`SELECT id,name,brand,category,shade,image_url,product_url,retailer,current_price,currency,price_verified_at,source FROM public.products WHERE ${clauses.join(" AND ")} ORDER BY name LIMIT $${params.length-1} OFFSET $${params.length}`,params);
+  const result=await sql.query(`SELECT DISTINCT ON (lower(name),lower(coalesce(brand,'')),coalesce(product_url,'')) id,name,brand,category,shade,image_url,product_url,retailer,current_price,currency,price_verified_at,source FROM public.products WHERE ${clauses.join(" AND ")} ORDER BY lower(name),lower(coalesce(brand,'')),coalesce(product_url,''),name LIMIT ${params.length-1} OFFSET ${params.length}`,params);
   return send(res,200,{products:result,page,limit,catalogSource:result.length?"Neon database":"empty"});
  }catch(e:any){return send(res,500,{error:"Não foi possível carregar o catálogo.",detail:e.message});}
 }
