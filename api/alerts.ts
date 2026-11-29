@@ -10,9 +10,9 @@ export default async function handler(req:any,res:any){
    const productId=String(req.body?.productId||"");
    const alertType=String(req.body?.alertType||"price_drop");
    const target=req.body?.targetPrice==null?null:Number(req.body.targetPrice);
-   if(!/^[0-9a-f-]{36}$/i.test(productId)||!["price_drop","target_price","back_in_stock"].includes(alertType)||(target!==null&&(!Number.isFinite(target)||target<=0))||(alertType==="target_price"&&target===null))return send(res,400,{error:"Dados inválidos."}); const product=await sql.query("SELECT product_url FROM public.products WHERE id=$1 AND active=true",[productId]);if(!product[0]?.product_url)return send(res,400,{error:"Produto sem página de preço verificável."});
-   const rows=await sql.query(`INSERT INTO public.user_price_alerts(user_id,product_id,alert_type,target_price) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,product_id,alert_type) DO UPDATE SET target_price=EXCLUDED.target_price,is_active=true RETURNING id`,[userId,productId,alertType,target]);
-   return send(res,200,{alert:rows[0]});
+   if(!/^[0-9a-f-]{36}$/i.test(productId)||!["price_drop","target_price"].includes(alertType)||(target!==null&&(!Number.isFinite(target)||target<=0))||(alertType==="target_price"&&target===null))return send(res,400,{error:"Dados inválidos."}); const product=await sql.query("SELECT product_url,current_price,currency,retailer,name FROM public.products WHERE id=$1 AND active=true",[productId]);if(!product[0]?.product_url)return send(res,400,{error:"Este produto não tem uma página de preço para monitorar."});
+   const rows=await sql.query(`INSERT INTO public.user_price_alerts(user_id,product_id,alert_type,target_price) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,product_id,alert_type) DO UPDATE SET target_price=EXCLUDED.target_price,is_active=true,last_triggered_at=NULL RETURNING id`,[userId,productId,alertType,target]);
+   if(product[0].current_price!==null){await sql.query("INSERT INTO public.product_price_history(product_id,retailer,price,currency,source_url,observed_at) SELECT $1,$2,$3,$4,$5,now() WHERE NOT EXISTS(SELECT 1 FROM public.product_price_history WHERE product_id=$1)",[productId,product[0].retailer,product[0].current_price,product[0].currency||"USD",product[0].product_url]);} return send(res,200,{alert:rows[0]});
   }
   if(req.method==="DELETE"){
    const alertId=String(req.query?.id||"");
