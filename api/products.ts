@@ -17,7 +17,7 @@ async function importOpenCatalog(){
   const newItems=list.filter((p:any)=>!known.has((String(p.name).trim()+"|"+String(p.brand||"").trim()).toLowerCase()));
   let added=0;
   for(let offset=0;offset<newItems.length;offset+=100){
-   const batch=newItems.slice(offset,offset+100),values:any[];
+   const batch=newItems.slice(offset,offset+100),values:any[]=[];
    const tuples=batch.map((p:any,i:number)=>{values.push(String(p.name).trim(),String(p.brand||"").trim()||null,String(p.product_type||p.category||"").trim()||null,String(p.image_link).replace(/^http:\/\//,"https://"),String(p.product_link||"").trim()||null,Number.isFinite(Number(p.price))&&Number(p.price)>0?Number(p.price):null,String(p.currency||"USD").trim()||"USD","Open Makeup API");const n=i*8+1;return `($${n},$${n+1},$${n+2},$${n+3},$${n+4},$${n+5},$${n+6},$${n+7})`;});
    const inserted=await sql.query(`INSERT INTO products(name,brand,category,image_url,product_url,current_price,currency,source) VALUES ${tuples.join(",")} RETURNING id`,values);added+=inserted.length;
   }
