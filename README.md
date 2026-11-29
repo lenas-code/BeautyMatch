@@ -1,23 +1,29 @@
 # BeautyMatch ✨
 
-Aplicação web para descobrir produtos de beleza por preferências, organizar listas e acompanhar preços reais.
+Aplicação de beleza personalizada com React, Neon PostgreSQL e Neon Auth.
 
-## Tecnologias
+## Stack
 - React + TypeScript + Vite
-- Supabase (Auth, Postgres e armazenamento, quando configurado)
-- Vercel para hospedagem
+- Neon PostgreSQL (dados do catálogo, perfis, favoritos e alertas)
+- Neon Auth / Better Auth (email e senha)
+- Vercel (frontend e API serverless)
 
-## Rodar localmente
-1. Instale Node.js.
-2. Clone o repositório.
-3. Execute `npm install`.
-4. Copie `.env.example` para `.env.local` e configure as variáveis Supabase.
-5. Execute `npm run dev`.
+## Recursos
+- Conta de usuário por email e senha
+- Perfil de beleza e preferências salvas
+- Catálogo com busca e filtros de texto
+- Favoritos sincronizados por usuário
+- Alertas de queda de preço
+- Planejamento de orçamento
+- Pré-visualização de imagem para busca visual (sem análise por IA ativada)
 
-## Status
-O projeto está em fase inicial. A interface base está pronta; integrações de autenticação, catálogo real, reconhecimento de imagem, monitoramento autorizado de preços e alertas precisam ser conectadas.
+## Desenvolvimento
+1. Instale Node.js e execute `npm install`.
+2. Configure `VITE_NEON_AUTH_URL`, `DATABASE_URL` e `NEON_AUTH_JWKS_URL`.
+3. `npm run dev` inicia a interface.
+4. `npm run build` valida e gera o build.
 
-**Não são exibidos produtos, preços, avaliações ou históricos fictícios.**
+As variáveis `DATABASE_URL` e `NEON_AUTH_JWKS_URL` são utilizadas somente pelas APIs do servidor. Não exponha a URL do banco com senha no frontend.
 
-## Segurança
-Nunca adicione chaves Supabase service-role ao frontend ou ao repositório. Use apenas a chave publicável/anon no client com RLS habilitada.
+## Status do catálogo
+O backend está conectado. O catálogo de produtos precisa ser preenchido com uma fonte de dados real que permita uso estável e imagens/valores verificáveis. Não são fabricados produtos, preços ou avaliações.
