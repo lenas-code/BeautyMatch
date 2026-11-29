@@ -1,22 +1,24 @@
-import { sql, send, requireUser } from "./_shared.js";
-const MAX_BYTES=4_000_000;
+import { sql, send } from "./_shared.js";
+const categories=[
+ {label:"Bases",keys:["foundation","base","skin tint"]},
+ {label:"Corretivos",keys:["concealer","corretivo"]},
+ {label:"Pós",keys:["powder","pó","setting"]},
+ {label:"Blushes",keys:["blush","rouge"]},
+ {label:"Lábios",keys:["lip","batom","gloss"]},
+ {label:"Olhos",keys:["eyeshadow","palette","eye shadow"]}
+];
+function rgb(hex:string){const s=hex.replace("#","");return [parseInt(s.slice(0,2),16),parseInt(s.slice(2,4),16),parseInt(s.slice(4,6),16)];}
+function distance(a:number[],b:number[]){return Math.sqrt(a.reduce((sum,x,i)=>sum+(x-b[i])**2,0));}
 export default async function handler(req:any,res:any){
- const userId=await requireUser(req,res);if(!userId)return;
  if(req.method!=="POST")return send(res,405,{error:"Método não permitido."});
- const apiKey=process.env.GEMINI_API_KEY;
- if(!apiKey)return send(res,503,{error:"Análise por IA ainda não configurada. A integração está pronta, falta habilitar a chave do serviço de IA."});
  try{
-  const image=String(req.body?.image||"");
-  const mime=String(req.body?.mimeType||"image/jpeg");
-  if(!["image/jpeg","image/png","image/webp"].includes(mime)||!image||image.length>Math.ceil(MAX_BYTES*1.4))return send(res,400,{error:"Imagem inválida ou maior que 4 MB."});
-  const prompt="Analise somente a maquiagem, cores e produtos cosméticos visíveis nesta imagem. Não identifique pessoas, não estime idade, não faça diagnóstico de pele nem inferências pessoais. Retorne JSON com summary (curto em português), productType (tipo de cosmético), colors (até 5 cores), finish (acabamento), keywords (até 8 palavras de busca em português ou inglês). Se a imagem não mostrar maquiagem/produto, diga isso em summary e mantenha campos genéricos.";
-  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:image}}]}],generationConfig:{responseMimeType:"application/json",temperature:0.2}}),signal:AbortSignal.timeout(25000)});
-  if(!response.ok){const detail=await response.text();return send(res,502,{error:"A análise visual não respondeu.",detail:detail.slice(0,300)});}
-  const result=await response.json();
-  const raw=result?.candidates?.[0]?.content?.parts?.[0]?.text||"{}";
-  const analysis=JSON.parse(raw);
-  const keywords=[analysis.productType,...(analysis.colors||[]),...(analysis.keywords||[]),analysis.finish].filter(Boolean).map((x:string)=>String(x).slice(0,60)).slice(0,15);
-  const products=await sql.query("SELECT id,name,brand,category,shade,image_url,product_url,retailer,current_price,currency,price_verified_at,source FROM public.products WHERE active=true AND (name ILIKE ANY($1) OR brand ILIKE ANY($1) OR category ILIKE ANY($1) OR shade ILIKE ANY($1)) ORDER BY price_verified_at DESC NULLS LAST LIMIT 24",[keywords.map(k=>"%"+k+"%")]);
-  return send(res,200,{analysis,products,matchedKeywords:keywords});
- }catch(e:any){return send(res,500,{error:"Não foi possível analisar a imagem.",detail:e.message});}
+  const hex=String(req.body?.toneColor||"").trim(),range=String(req.body?.toneRange||"").trim(),undertone=String(req.body?.undertone||"").trim();
+  if(!/^#[0-9a-f]{6}$/i.test(hex)||!["Claro","Médio","Escuro"].includes(range)||!["Quente","Frio","Neutro"].includes(undertone))return send(res,400,{error:"Tonalidade inválida."});
+  const keys=categories.flatMap(c=>c.keys.map(k=>"%"+k+"%"));
+  const rows=await sql.query(`SELECT p.id,p.name,p.brand,p.category,p.shade,p.image_url,p.product_url,p.retailer,p.current_price,p.currency,p.price_verified_at,p.source,COALESCE((SELECT json_agg(json_build_object('name',v.variant_name,'hex',v.hex_color,'swatchImage',v.swatch_image_url) ORDER BY v.variant_name) FROM product_variants v WHERE v.product_id=p.id),'[]'::json) variants FROM products p WHERE p.active=true AND p.image_url IS NOT NULL AND p.image_url<>'' AND (p.name ILIKE ANY($1) OR p.category ILIKE ANY($1)) ORDER BY p.brand,p.name LIMIT 350`,[keys]);
+  const target=rgb(hex),scored=rows.map((p:any)=>{const variants=Array.isArray(p.variants)?p.variants:[],distances=variants.filter((v:any)=>/^#[0-9a-f]{6}$/i.test(v.hex||"")).map((v:any)=>distance(target,rgb(v.hex))),score=distances.length?Math.min(...distances):255;return {...p,shadeMatchScore:score};});
+  const recommendations=categories.map(c=>({category:c.label,products:scored.filter(p=>c.keys.some(k=>(p.name+" "+p.category+" "+(p.shade||"")).toLowerCase().includes(k))).sort((a,b)=>a.shadeMatchScore-b.shadeMatchScore).slice(0,4)})).filter(c=>c.products.length);
+  const products=recommendations.flatMap(c=>c.products).filter((p:any,i:number,arr:any[])=>arr.findIndex(x=>x.id===p.id)===i).slice(0,24);
+  return send(res,200,{analysis:{summary:"Estimativa aproximada por amostragem de cor. Luz, câmera e filtros podem alterar o resultado; confirme os tons na luz natural.",productType:"Sugestões de maquiagem",finish:"Acabamento conforme preferência",colors:[hex],keywords:[],toneColor:hex,toneRange:range,undertone,toneName:range+" · subtom "+undertone.toLowerCase()},products,recommendations,matchedKeywords:categories.map(c=>c.label)});
+ }catch(e:any){return send(res,500,{error:"Não foi possível buscar recomendações.",detail:e.message});}
 }
