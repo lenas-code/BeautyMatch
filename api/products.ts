@@ -1,4 +1,4 @@
-import { sql, send } from "./_shared";
+import { sql, send } from "./_shared.js";
 async function seedFromOpenMakeupSource(){
  try{
   const upstream=await fetch("https://makeup-api.herokuapp.com/api/v1/products.json",{signal:AbortSignal.timeout(9000)});
