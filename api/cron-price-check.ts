@@ -1,36 +1,10 @@
 import { sql, send } from "./_shared.js";
-function safeUrl(value:string){
- try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password)return null;
- const host=u.hostname.toLowerCase();if(host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local")||/^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(host)||host==="::1")return null;return u;}catch{return null;}
-}
-function extractPrice(html:string){
- const patterns=[/"price"\s*:\s*"?([0-9]+(?:[.,][0-9]{1,2})?)"?/i,/<meta[^>]+(?:property|name)=["'](?:product:price:amount|price|twitter:data1)["'][^>]+content=["']([^"']+)["']/i,/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:product:price:amount|price)["']/i,/(?:data-price|itemprop=["']price["'][^>]*content)=["']([0-9]+(?:[.,][0-9]{1,2})?)/i];
- for(const p of patterns){const m=html.match(p);if(m){const n=Number(m[1].replace(",", "."));if(Number.isFinite(n)&&n>0&&n<100000)return n;}}
- const jsonld=html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)||[];
- for(const s of jsonld){try{const text=s.replace(/^<script[^>]*>/i,"").replace(/<\/script>$/i,"");const data=JSON.parse(text);const stack=[data];while(stack.length){const obj:any=stack.pop();if(!obj||typeof obj!=="object")continue;if(obj.offers){const offers=Array.isArray(obj.offers)?obj.offers:[obj.offers];for(const offer of offers){const price=Number(offer.price||offer.lowPrice||offer.priceSpecification?.price);if(price>0&&price<100000)return price;}}for(const v of Object.values(obj))if(typeof v==="object")stack.push(v);}}catch{}}
- return null;
-}
-export default async function handler(req:any,res:any){
- const secret=process.env.CRON_SECRET;
- const auth=req.headers.authorization||"";
- if(!secret||auth!=="Bearer "+secret)return send(res,401,{error:"Unauthorized"});
- try{
-  const monitored=await sql.query(`SELECT DISTINCT p.id,p.product_url,p.current_price,p.currency,p.retailer FROM public.products p JOIN public.user_price_alerts a ON a.product_id=p.id AND a.is_active=true WHERE p.product_url IS NOT NULL AND p.product_url LIKE 'https://%' LIMIT 80`);
-  let checked=0,updated=0,failed=0;
-  for(const p of monitored){
-   const url=safeUrl(p.product_url);if(!url){failed++;continue;}
-   try{
-    const response=await fetch(url.toString(),{headers:{"User-Agent":"BeautyMatchPriceMonitor/1.0 (+price tracking; contact site owner)","Accept":"text/html,application/xhtml+xml"},redirect:"follow",signal:AbortSignal.timeout(10000)});
-    if(!response.ok){failed++;continue;}
-    const html=(await response.text()).slice(0,1_500_000);
-    const price=extractPrice(html);if(price===null){failed++;continue;}
-    const curr=String(p.currency||"USD");
-    await sql.query("INSERT INTO public.product_price_history(product_id,retailer,price,currency,source_url,observed_at) VALUES($1,$2,$3,$4,$5,now())",[p.id,p.retailer,price,curr,url.toString()]);
-    if(Number(p.current_price)!==price){if(p.current_price!==null&&price<Number(p.current_price))await sql.query("UPDATE public.user_price_alerts SET last_triggered_at=now() WHERE product_id=$1 AND is_active=true AND alert_type='price_drop'",[p.id]);await sql.query("UPDATE public.products SET current_price=$1,price_verified_at=now(),updated_at=now() WHERE id=$2",[price,p.id]);updated++;}
-    else await sql.query("UPDATE public.products SET price_verified_at=now(),updated_at=now() WHERE id=$1",[p.id]);
-    checked++;
-   }catch{failed++;}
-  }
-  return send(res,200,{ok:true,checked,updated,failed,checkedAt:new Date().toISOString()});
- }catch(e:any){return send(res,500,{error:"Price check failed",detail:e.message});}
-}
+function safeUrl(v:string){try{const u=new URL(v);if(u.protocol!=="https:"||u.username||u.password)return null;const h=u.hostname.toLowerCase();if(h==="localhost"||h.endsWith(".local")||/^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(h))return null;return u;}catch{return null;}}
+function priceFrom(html:string){const patterns=[/"price"\s*:\s*"?([0-9]+(?:[.,][0-9]{1,2})?)"?/i,/<meta[^>]+(?:property|name)=["'](?:product:price:amount|price)["'][^>]+content=["']([^"']+)["']/i,/(?:data-price|itemprop=["']price["'][^>]*content)=["']([0-9]+(?:[.,][0-9]{1,2})?)/i];for(const p of patterns){const m=html.match(p);if(m){const n=Number(m[1].replace(",", "."));if(n>0&&n<100000)return n;}}const scripts=html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)||[];for(const s of scripts){try{const d=JSON.parse(s.replace(/^<script[^>]*>/i,"").replace(/<\/script>$/i,""));const stack=[d];while(stack.length){const o:any=stack.pop();if(!o||typeof o!=="object")continue;if(o.offers){for(const offer of Array.isArray(o.offers)?o.offers:[o.offers]){const n=Number(offer.price||offer.lowPrice);if(n>0&&n<100000)return n;}}for(const x of Object.values(o))if(typeof x==="object")stack.push(x);}}catch{}}return null;}
+export default async function handler(req:any,res:any){const secret=process.env.CRON_SECRET;if(!secret||req.headers.authorization!=="Bearer "+secret)return send(res,401,{error:"Unauthorized"});try{
+ const products=await sql.query(`SELECT DISTINCT p.id,p.product_url,p.current_price,p.currency,p.retailer FROM products p JOIN user_price_alerts a ON a.product_id=p.id AND a.is_active=true WHERE p.product_url LIKE 'https://%' ORDER BY p.updated_at ASC LIMIT 100`);let checked=0,changed=0,failed=0,notified=0;
+ for(const p of products){const u=safeUrl(p.product_url);if(!u){failed++;continue;}try{const r=await fetch(u.href,{headers:{"User-Agent":"BeautyMatchPriceMonitor/1.0","Accept":"text/html"},redirect:"follow",signal:AbortSignal.timeout(10000)});if(!r.ok){failed++;continue;}const html=(await r.text()).slice(0,1600000),price=priceFrom(html);if(price===null){failed++;continue;}const old=p.current_price==null?null:Number(p.current_price),currency=String(p.currency||"USD");await sql.query("INSERT INTO product_price_history(product_id,retailer,price,currency,source_url,observed_at) VALUES($1,$2,$3,$4,$5,now())",[p.id,p.retailer,price,currency,u.href]);await sql.query("UPDATE products SET current_price=$1,price_verified_at=now(),updated_at=now() WHERE id=$2",[price,p.id]);if(old!==price)changed++;
+ const alerts=await sql.query("SELECT id,user_id,alert_type,target_price,last_triggered_at FROM user_price_alerts WHERE product_id=$1 AND is_active=true",[p.id]);for(const a of alerts){const drop=a.alert_type==="price_drop"&&old!==null&&price<old,target=a.alert_type==="target_price"&&a.target_price!==null&&price<=Number(a.target_price);if(!drop&&!target)continue;if(a.last_triggered_at&&new Date(a.last_triggered_at).toDateString()===new Date().toDateString())continue;const title=target?"Preço-alvo alcançado":"Preço baixou",body=target?(`Agora ${price.toFixed(2)} ${currency}, abaixo do alvo de ${Number(a.target_price).toFixed(2)}.`):(`Preço atualizado: ${price.toFixed(2)} ${currency}.`);await sql.query("INSERT INTO user_notifications(user_id,product_id,title,body,payload) VALUES($1,$2,$3,$4,$5::jsonb)",[a.user_id,p.id,title,body,JSON.stringify({price,currency,source:u.href})]);await sql.query("UPDATE user_price_alerts SET last_triggered_at=now() WHERE id=$1",[a.id]);notified++;}checked++;
+ }catch{failed++;}}
+ return send(res,200,{ok:true,checked,changed,failed,notifications:notified,checkedAt:new Date().toISOString()});
+ }catch(e:any){return send(res,500,{error:"Price check failed",detail:e.message});}}
