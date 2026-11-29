@@ -1,0 +1,25 @@
+import { sql, send, requireUser } from "./_shared";
+export default async function handler(req:any,res:any){
+ const userId=await requireUser(req,res);if(!userId)return;
+ try{
+  if(req.method==="GET"){
+   const rows=await sql.query(`SELECT a.id,a.alert_type,a.target_price,a.is_active,a.created_at,p.name,p.brand,p.image_url,p.current_price,p.currency FROM public.user_price_alerts a JOIN public.products p ON p.id=a.product_id WHERE a.user_id=$1 ORDER BY a.created_at DESC`,[userId]);
+   return send(res,200,{alerts:rows});
+  }
+  if(req.method==="POST"){
+   const productId=String(req.body?.productId||"");
+   const alertType=String(req.body?.alertType||"price_drop");
+   const target=req.body?.targetPrice==null?null:Number(req.body.targetPrice);
+   if(!/^[0-9a-f-]{36}$/i.test(productId)||!["price_drop","target_price","back_in_stock"].includes(alertType)|| (target!==null&&(!Number.isFinite(target)||target<0)))return send(res,400,{error:"Dados inválidos."});
+   const rows=await sql.query(`INSERT INTO public.user_price_alerts(user_id,product_id,alert_type,target_price) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,product_id,alert_type) DO UPDATE SET target_price=EXCLUDED.target_price,is_active=true RETURNING id`,[userId,productId,alertType,target]);
+   return send(res,200,{alert:rows[0]});
+  }
+  if(req.method==="DELETE"){
+   const alertId=String(req.query?.id||"");
+   if(!/^[0-9a-f-]{36}$/i.test(alertId))return send(res,400,{error:"Alerta inválido."});
+   await sql.query(`DELETE FROM public.user_price_alerts WHERE id=$1 AND user_id=$2`,[alertId,userId]);
+   return send(res,200,{ok:true});
+  }
+  return send(res,405,{error:"Método não permitido."});
+ }catch(e:any){return send(res,500,{error:"Erro nos alertas.",detail:e.message});}
+}
