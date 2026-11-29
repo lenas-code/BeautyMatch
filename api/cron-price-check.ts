@@ -26,9 +26,8 @@ export default async function handler(req:any,res:any){
     const price=extractPrice(html);if(price===null){failed++;continue;}
     const curr=String(p.currency||"USD");
     await sql.query("INSERT INTO public.product_price_history(product_id,retailer,price,currency,source_url,observed_at) VALUES($1,$2,$3,$4,$5,now())",[p.id,p.retailer,price,curr,url.toString()]);
-    if(Number(p.current_price)!==price){await sql.query("UPDATE public.products SET current_price=$1,price_verified_at=now(),updated_at=now() WHERE id=$2",[price,p.id]);updated++;}
+    if(Number(p.current_price)!==price){if(p.current_price!==null&&price<Number(p.current_price))await sql.query("UPDATE public.user_price_alerts SET last_triggered_at=now() WHERE product_id=$1 AND is_active=true AND alert_type='price_drop'",[p.id]);await sql.query("UPDATE public.products SET current_price=$1,price_verified_at=now(),updated_at=now() WHERE id=$2",[price,p.id]);updated++;}
     else await sql.query("UPDATE public.products SET price_verified_at=now(),updated_at=now() WHERE id=$1",[p.id]);
-    await sql.query("UPDATE public.user_price_alerts SET last_triggered_at=now() WHERE product_id=$1 AND is_active=true AND alert_type='price_drop' AND $2 < COALESCE((SELECT current_price FROM public.products WHERE id=$1),$2)",[p.id,price]);
     checked++;
    }catch{failed++;}
   }
