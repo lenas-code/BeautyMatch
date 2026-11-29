@@ -12,3 +12,4 @@
 @media(max-width:1000px){.products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-image-wrap{height:190px}}
 @media(max-width:760px){.products-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-image-wrap{height:165px}.product-info{padding:11px}.product-info>b{font-size:11px}.auth-modal{padding:24px}.alerts-list li{gap:8px}.alerts-list .secondary-button{padding:8px}}
 @media(max-width:390px){.products-grid{grid-template-columns:1fr}.product-image-wrap{height:210px}}
+.price-note{font-size:9px;color:#ad9a91;line-height:1.35}.google-auth{width:100%;margin-top:10px;border:1px solid #e8ddd8;background:white;border-radius:11px;padding:11px 14px;color:#78665d;font-size:12px;font-weight:700}.google-auth:hover{background:#fcf7f6}
