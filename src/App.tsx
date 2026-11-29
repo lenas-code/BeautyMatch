@@ -11,7 +11,7 @@ const navigation:{id:Page;label:string;icon:any}[]=[
 {id:"wishlist",label:"Lista de desejos",icon:Heart},{id:"history",label:"Histórico de preços",icon:History},{id:"alerts",label:"Alertas",icon:Bell}
 ];
 const titles:Record<Page,string>={home:"Beleza que combina com você",analysis:"Análise de pele",photo:"Busca por imagem",catalog:"Explorar produtos",budget:"Monte sua rotina de beleza",wishlist:"Sua lista de desejos",history:"Histórico de preços",alerts:"Seus alertas",profile:"Seu perfil de beleza"};
-const money=(price?:number|null,currency="BRL",usdRate=5.2)=>price==null?"Preço não informado":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(currency==="BRL"?Number(price):currency==="USD"?Number(price)*usdRate:currency==="EUR"?Number(price)*usdRate*1.08:Number(price)*usdRate);
+const money=(price?:number|null,currency="BRL",usdRate=5.2)=>price==null?"Preço não informado":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(currency==="BRL"?Number(price):currency==="USD"?Number(price)*usdRate:currency==="EUR"?Number(price)*usdRate*1.08:currency==="GBP"?Number(price)*usdRate*1.27:currency==="CAD"?Number(price)*usdRate*0.74:Number(price)*usdRate);
 function App(){
  const [page,setPage]=useState<Page>("home"),[mobileOpen,setMobileOpen]=useState(false),[photo,setPhoto]=useState<string|null>(null),[budget,setBudget]=useState(""),[search,setSearch]=useState(""),[toast,setToast]=useState("");
  const [photoFile,setPhotoFile]=useState<File|null>(null),[photoMatches,setPhotoMatches]=useState<Product[]>([]),[imageAnalysis,setImageAnalysis]=useState<any>(null),[imageBusy,setImageBusy]=useState(false),[priceHistory,setPriceHistory]=useState<any[]>([]),[historyBusy,setHistoryBusy]=useState(false);
