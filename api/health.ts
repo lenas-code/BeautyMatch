@@ -1,4 +1,4 @@
-import { sql, send } from "./_shared";
+import { sql, send } from "./_shared.js";
 export default async function handler(req:any,res:any){
  if(req.method!=="GET")return send(res,405,{error:"Método não permitido."});
  try{
