@@ -1,4 +1,10 @@
 {
+  "rewrites": [
+    {
+      "source": "/api/monitor-status",
+      "destination": "/api/health?action=monitor"
+    }
+  ],
   "crons": [
     {
       "path": "/api/cron-price-check",
