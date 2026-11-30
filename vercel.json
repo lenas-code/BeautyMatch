@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/budget",
+      "destination": "/api/profile?resource=budget"
+    },
+    {
       "source": "/api/monitor-status",
       "destination": "/api/health?action=monitor"
     }
