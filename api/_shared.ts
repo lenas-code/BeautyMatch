@@ -18,7 +18,7 @@ export async function getUserId(req: any): Promise<string | null> {
     const issuer = typeof payload.iss === "string" ? new URL(payload.iss) : null;
     const expected = authBase ? new URL(authBase) : null;
     if (!issuer || !expected || issuer.hostname !== expected.hostname) return null;
-    if (typeof payload.sub !== "string" || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(payload.sub)) return null;
+    if (typeof payload.sub !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.sub)) return null;
     return payload.sub;
   } catch { return null; }
 }
