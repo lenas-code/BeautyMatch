@@ -1,2 +1,0 @@
-import { sql,send,requireUser } from "./_shared.js";
-export default async function handler(req:any,res:any){const userId=await requireUser(req,res);if(!userId)return;if(req.method!=="GET")return send(res,405,{error:"Método não permitido."});try{const rows=await sql.query("SELECT checked,changed,failed,notifications,started_at,finished_at FROM public.price_monitor_runs ORDER BY finished_at DESC LIMIT 1");return send(res,200,{lastRun:rows[0]||null});}catch{return send(res,200,{lastRun:null});}}
