@@ -25,6 +25,6 @@ export default async function handler(req: any, res: any) {
       updatedAt: data.time_last_update_utc,
     });
   } catch {
-    return res.status(200).json({ usdToBrl: 5.56, estimated: true });
+    return res.status(200).json({ usdToBrl: 5.56, rates: { USD: 1, EUR: 0.92, GBP: 0.79, CAD: 1.36 }, estimated: true });
   }
 }
