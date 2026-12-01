@@ -1,26 +1,69 @@
-# BeautyMatch ✨
+# BeautyMatch 💗
 
-Aplicação de beleza personalizada com React, Neon PostgreSQL e Neon Auth.
+O **BeautyMatch** é uma aplicação de beleza personalizada para descobrir produtos, analisar referências visuais de maquiagem e acompanhar preços em um só lugar.
 
-## Stack
-- React + TypeScript + Vite
-- Neon PostgreSQL e Neon Auth
-- Vercel (frontend, APIs e cron diário)
+## ✨ Funcionalidades
 
-## Recursos
-- Cadastro/login por e-mail
-- Perfil, preferências, favoritos
-- Catálogo de maquiagem com busca
-- Análise visual de maquiagem com Gemini (requer GEMINI_API_KEY)
-- Busca de produtos semelhantes por imagem
-- Monitoramento diário de preços de páginas de produto
-- Histórico de preços verificados
-- Alertas de preço vinculados à conta
-- Planejamento de orçamento
+- **Conta e autenticação:** cadastro e login com Neon Auth.
+- **Perfil e preferências:** personalização da experiência.
+- **Catálogo de maquiagem:** navegação e busca de produtos.
+- **Análise visual:** análise de maquiagem com Gemini.
+- **Busca por imagem:** descoberta de produtos semelhantes a partir de uma imagem.
+- **Favoritos:** salve e organize produtos de interesse.
+- **Monitoramento de preços:** verificações diárias de páginas públicas de produtos.
+- **Histórico de preços:** consulte os preços que foram verificados.
+- **Alertas de preço:** acompanhe produtos vinculados à sua conta.
+- **Orçamento:** ferramentas para planejar suas compras.
 
-## Configuração
-1. Configure `VITE_NEON_AUTH_URL`, `DATABASE_URL`, `NEON_AUTH_JWKS_URL` e `CRON_SECRET`.
-2. Para análise visual, configure `GEMINI_API_KEY` (Google AI Studio).
-3. `npm install`, `npm run dev`.
+## 🧰 Tecnologias
 
-Não exponha variáveis secretas no frontend. O monitor de preços tenta ler preços de páginas públicas HTTPS; páginas bloqueadas ou sem preço estruturado não geram registros.
+- React
+- TypeScript
+- Vite
+- Neon PostgreSQL
+- Neon Auth
+- Vercel
+- Gemini API
+
+## 🚀 Executar localmente
+
+### Pré-requisitos
+
+- Node.js e npm
+- Projeto Neon configurado
+- Chaves e variáveis de ambiente necessárias
+
+### Instalação
+
+```bash
+npm install
+npm run dev
+```
+
+### Variáveis de ambiente
+
+Configure no ambiente de desenvolvimento e no painel de deploy:
+
+| Variável | Finalidade |
+| --- | --- |
+| `VITE_NEON_AUTH_URL` | URL do Neon Auth |
+| `DATABASE_URL` | Conexão com o banco Neon |
+| `NEON_AUTH_JWKS_URL` | Endpoint JWKS para validação de tokens |
+| `CRON_SECRET` | Proteção das rotinas agendadas |
+| `GEMINI_API_KEY` | Acesso à análise visual com Gemini |
+
+> **Segurança:** nunca publique chaves secretas no frontend ou diretamente no repositório. Configure-as como variáveis de ambiente na plataforma de deploy.
+
+## 💡 Observações
+
+- A análise visual depende da configuração de `GEMINI_API_KEY`.
+- O monitoramento de preços consulta páginas públicas HTTPS. Sites que bloqueiam consultas automatizadas ou não disponibilizam preços estruturados podem não gerar registros.
+- Os preços e a disponibilidade podem mudar na loja de origem.
+
+## 🔗 Projeto
+
+[Repositório BeautyMatch](https://github.com/lenas-code/BeautyMatch)
+
+---
+
+Desenvolvido por [lenas-code](https://github.com/lenas-code).
